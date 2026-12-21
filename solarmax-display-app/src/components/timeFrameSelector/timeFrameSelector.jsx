@@ -1,37 +1,20 @@
-import React, { Component } from 'react';
+import React, { memo } from 'react';
 import './timeFrameSelector.css';
-import '../../constants.css';
 
-const TimeFrameSelector = (props) => {
+const TimeFrameSelector = ({ timeframes, selected, onSelect }) => (
+  <div className="timeframeSelector" role="group" aria-label="Time frame">
+    {timeframes.map(({ value, label }) => (
+      <button
+        key={value}
+        type="button"
+        className="timeframeButton"
+        aria-pressed={value === selected}
+        onClick={() => onSelect(value)}
+      >
+        {label}
+      </button>
+    ))}
+  </div>
+);
 
-    function getButtons(){
-
-        return props.timeframes.map((timeframe) => {
-
-            const timeframeName = timeframe.timeframe;
-            const onclick = () => {
-                const propsFunction = timeframe.onClickFunction;
-                propsFunction(timeframe.argument);
-            }
-            return (
-                <div className='spacingDiv'>
-                    <button className='timeframeButton' onClick={onclick}>{timeframeName}</button>
-                </div>
-            );
-    
-        });
-
-    }
-
-
-    return (
-        <div className="container">
-            <div className='wrapper'>
-                {getButtons()}
-            </div>
-
-        </div>
-    );
-}
- 
-export default TimeFrameSelector;
+export default memo(TimeFrameSelector);

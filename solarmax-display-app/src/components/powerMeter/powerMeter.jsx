@@ -1,21 +1,6 @@
-import React, { Component } from 'react';
-import './powerMeter.css';
-import '../../constants.css';
+import React from 'react';
+import Meter from '../meter/meter';
 
-const PowerMeter = (props) => {
+const PowerMeter = ({ name, power }) => <Meter name={name} value={power + 'W'} />;
 
-    function setValue(power){
-
-        return power + "W";
-    
-    }
-
-    return (
-        <div className="powerMeterContainer">
-            <label htmlFor="powerReadout">{props.name}</label>
-            <h1 id="powerReadout" className='PowerMeter'>{setValue(props.power)}</h1>
-        </div>
-    );
-}
- 
 export default PowerMeter;

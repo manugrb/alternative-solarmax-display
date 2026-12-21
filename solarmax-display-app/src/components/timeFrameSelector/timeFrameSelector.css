@@ -1,30 +1,31 @@
-.container{
-    text-align: center;
-}
-.wrapper{
-    display: flex;
-    width: fit-content;
-    margin: 0 auto;
-}
-
-.spacingDiv{
-    padding: 4px 6px;
+.timeframeSelector {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 1rem;
 }
 
-.timeframeButton{
-    border: solid;
-    border-color: gray;
-    border-width: 2px;
-    border-radius: 8px;
-    background: var(--background-color-highlight-elements);
-    color: var(--font-color-important);
-    font-size: 16px;
-    font-weight: 600;
-    padding: 4px 8px;
+.timeframeButton {
+  min-height: 44px; /* comfortable touch target */
+  padding: 0.25rem 0.9rem;
+  border: 2px solid gray;
+  border-radius: 8px;
+  background: var(--background-color-highlight-elements);
+  color: var(--font-color-important);
+  font: inherit;
+  font-size: var(--mid-importance-font-size);
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.timeframeButton:hover{
-    border-color: lightgray;
-    background-color: var(--background-color-highlight-elements-activated);
-    cursor: pointer;
+.timeframeButton:hover,
+.timeframeButton:focus-visible {
+  border-color: lightgray;
+  background-color: var(--background-color-highlight-elements-activated);
+}
+
+.timeframeButton[aria-pressed='true'] {
+  border-color: #ffffff;
+  background-color: var(--background-color-highlight-elements-activated);
 }

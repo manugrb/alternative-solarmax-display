@@ -1,41 +1,47 @@
-import React, { Component } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { Doughnut } from 'react-chartjs-2';
-import './energyDistributionChart.css';
-import '../../constants.css';
 
-const EnergySourceChart = (props) => {
+// Register once per module load (not on every render). Only the pieces a doughnut
+// needs are registered, so the rest of chart.js is tree-shaken from this chunk.
+ChartJS.register(ArcElement, Tooltip, Legend);
 
-    ChartJS.register(ArcElement, Tooltip, Legend);
+const COLORS = ['#00ff00', '#ff0000'];
 
-    function createData(){
+const OPTIONS = {
+  responsive: true,
+  maintainAspectRatio: true,
+  aspectRatio: 1,
+  plugins: {
+    legend: {
+      position: 'bottom',
+      labels: { color: '#e6e6e6', boxWidth: 14 },
+    },
+  },
+};
 
-        const data = {
-            labels: props.labels,
-            datasets: [
-                {
-                    label: props.datasetLabel,
-                    data: props.data,
-                    backgroundColor: [
-                        '#00ff00',
-                        '#ff0000'
-                    ],
-                    borderColor: [
-                        '#00ff00',
-                        '#ff0000'
-                    ],
-                    borderWidth: 1
-                }
-            ]
-        };
+const EnergySourceChart = ({ labels, datasetLabel, data }) => {
+  const chartData = useMemo(
+    () => ({
+      labels,
+      datasets: [
+        {
+          label: datasetLabel,
+          data,
+          backgroundColor: COLORS,
+          borderColor: COLORS,
+          borderWidth: 1,
+        },
+      ],
+    }),
+    [labels, datasetLabel, data]
+  );
 
-        return data;
+  return (
+    <div className="chartWrapper">
+      <Doughnut data={chartData} options={OPTIONS} />
+    </div>
+  );
+};
 
-    }
-
-    return (
-        <Doughnut data={createData()} />
-    );
-}
- 
-export default EnergySourceChart;
+export default memo(EnergySourceChart);

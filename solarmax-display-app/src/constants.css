@@ -1,16 +1,20 @@
-:root{
-    --background-color: #090909;
-    --background-color-highlight-elements: #1f1f1f;
-    --background-color-highlight-elements-activated: #2f2f2f;
+:root {
+  --background-color: #090909;
+  --background-color-highlight-elements: #1f1f1f;
+  --background-color-highlight-elements-activated: #2f2f2f;
+  --section-border-color: rgb(150, 150, 150);
 
-    --font-color-important: #ffffff;
-    --font-color-mid-priority: #f0f0f0;
-    --font-color-low-priority: #e6e6e6;
+  --font-color-important: #ffffff;
+  --font-color-mid-priority: #f0f0f0;
+  --font-color-low-priority: #e6e6e6;
 
-    --heading-font-size: 42px;
-    --main-content-element-font-size: 36px;
-    --sub-heading-font-size: 32px;
-    --descriptions-font-size: 20px;
-    --mid-importance-font-size: 16px;
-    --unimportant-font-size: 12px;
+  /* Fluid type: scales between the min (phones) and max (desktop) value. */
+  --heading-font-size: clamp(1.75rem, 1.2rem + 2vw, 2.625rem);
+  --main-content-element-font-size: clamp(1.5rem, 1.1rem + 1.5vw, 2.25rem);
+  --sub-heading-font-size: clamp(1.375rem, 1.1rem + 1vw, 2rem);
+  --descriptions-font-size: clamp(0.95rem, 0.85rem + 0.4vw, 1.25rem);
+  --mid-importance-font-size: 1rem;
+  --unimportant-font-size: 0.75rem;
+
+  --page-padding: clamp(0.5rem, 2vw, 1.5rem);
 }
