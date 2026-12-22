@@ -1,44 +1,30 @@
-import React, { Component } from 'react';
+import React, { memo } from 'react';
 import './batteryMonitor.css';
-import '../../constants.css';
 
-const BatteryMonitor = (props) => {
+const clamp01 = (value) => Math.min(Math.max(Number(value) || 0, 0), 1);
 
+const BatteryMonitor = ({ batteryFill }) => {
+  const fill = clamp01(batteryFill);
+  // >= 95 % is shown as a completely filled body
+  const infillWidth = fill >= 0.95 ? 100 : (fill / 0.95) * 100;
+  const percentText = Math.round(fill * 10000) / 100 + '%';
 
-    function getBodyInfill(batteryFill){
+  return (
+    <div
+      className="batteryMonitorWrapper"
+      role="meter"
+      aria-label="Battery charge"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(fill * 100)}
+    >
+      <div className="batteryBodyOutline">
+        <div className="batteryInfill" style={{ transform: `scaleX(${infillWidth / 100})` }} />
+        <span className="batteryFillText">{percentText}</span>
+      </div>
+      <div className="batteryPoleOutline" />
+    </div>
+  );
+};
 
-        if(batteryFill >= 0.95) return "100%";
-
-        const fill = (batteryFill / 0.95) * 100;
-        return fill + "%";
-
-    }
-
-    function getBatteryFillText(batteryFill){
-
-        const batteryFillTimesHundred = batteryFill * 10000;
-        const batteryFillTimesHundredRounded = Math.round(batteryFillTimesHundred);
-        const batteryFillPercent = batteryFillTimesHundredRounded / 100;
-
-        return batteryFillPercent + "%";
-
-    }
-
-    return(
-        <div className="batteryMonitorWrapper">
-
-            <div className="batteryBodyOutline">
-                <div className="batteryInfill" style={{width: getBodyInfill(props.batteryFill)}}>
-                    <h1 className="batteryFillText">{getBatteryFillText(props.batteryFill)}</h1>
-                </div>
-            </div>
-            <div className="batteryPoleOutline">
-
-            </div>
-
-        </div>
-    );
-
-}
-
-export default BatteryMonitor;
+export default memo(BatteryMonitor);

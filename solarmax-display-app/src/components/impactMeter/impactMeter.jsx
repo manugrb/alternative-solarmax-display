@@ -1,33 +1,11 @@
-import React, { Component } from 'react';
-import './impactMeter.css';
-import '../../constants.css';
+import React from 'react';
+import Meter from '../meter/meter';
 
-const ImpactMeter = (props) => {
+const round = (number, decimalDigits) => {
+  const factor = 10 ** decimalDigits;
+  return Math.round(number * factor) / factor;
+};
 
-    function reformatNumber(number, decimalDigits){
-    
-        const numberToRound = number * (10 ** decimalDigits);
-        const roundedNumber = Math.round(numberToRound);
-        return (roundedNumber / (10 ** decimalDigits));
+const ImpactMeter = ({ name, value, unit }) => <Meter name={name} value={round(value, 2) + unit} />;
 
-    }
-
-    function setValue(number){
-
-        const displayValue = reformatNumber(number, 2);
-        const unit = props.unit;
-
-        return displayValue + unit;
-
-    }
-
-    return (
-        <div className="impactMeterContainer">
-            <label htmlFor="impactReadout">{props.name}</label>
-            <h1 id="impactReadout" className='ImpactMeter'>{setValue(props.value)}</h1>
-        </div>
-    );
-
-}
- 
 export default ImpactMeter;

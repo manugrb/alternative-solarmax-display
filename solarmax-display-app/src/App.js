@@ -1,239 +1,141 @@
-import logo from './logo.svg';
+import React, { Suspense, lazy, useCallback, useMemo, useState } from 'react';
 import './App.css';
+import { getJson, usePolling } from './api';
 import PowerMeter from './components/powerMeter/powerMeter';
 import BatteryMonitor from './components/batteryMonitor/batteryMonitor';
-import React, { useEffect, useState } from 'react';
 import EnergyMeter from './components/energyMeter/energyMeter';
 import TimeFrameSelector from './components/timeFrameSelector/timeFrameSelector';
 import ImpactMeter from './components/impactMeter/impactMeter';
-import EnergySourceChart from './components/EnergySourceChart/energyDistributionChart';
 
+// chart.js is by far the largest dependency: load it in a separate chunk so the
+// live values can render before the charts are downloaded.
+const EnergySourceChart = lazy(() =>
+  import('./components/EnergySourceChart/energyDistributionChart')
+);
+
+const LIVE_INTERVAL_MS = 1000;
+const SUMMARY_INTERVAL_MS = 60 * 1000;
+
+const TIMEFRAMES = [
+  { value: 'today', label: 'Today', prefix: "Today's" },
+  { value: 'month', label: 'This Month', prefix: "This month's" },
+  { value: 'year', label: 'This Year', prefix: "This year's" },
+];
+
+// [state key, endpoint, response field]
+const SUMMARY_ENDPOINTS = [
+  ['produced', '/producedPower', 'producedEnergy'],
+  ['used', '/usedPower', 'usedEnergy'],
+  ['bought', '/boughtPower', 'boughtEnergy'],
+  ['sold', '/soldPower', 'soldEnergy'],
+  ['savedCO2', '/savedCO2', 'savedCO2'],
+  ['emittedCO2', '/emittedCO2', 'emitted'],
+  ['systemRevenue', '/systemRevenue', 'systemRevenue'],
+  ['balance', '/balance', 'balance'],
+];
+
+const SOURCE_LABELS = ['produced', 'bought'];
+const USAGE_LABELS = ['used', 'sold'];
+
+const INITIAL_LIVE = {
+  solarPower: '',
+  housePower: '',
+  gridPower: '',
+  batteryPower: '',
+  batteryFill: 0,
+};
+
+const INITIAL_SUMMARY = Object.fromEntries(SUMMARY_ENDPOINTS.map(([key]) => [key, 0]));
 
 const App = () => {
+  const [live, setLive] = useState(INITIAL_LIVE);
+  const [summary, setSummary] = useState(INITIAL_SUMMARY);
+  const [timeframe, setTimeframe] = useState('today');
 
-    const [solarPowerState, setSolarPowerState] = useState("");
-    const [housePowerState, setHousePowerState] = useState("");
-    const [gridPowerState, setGridPowerState] = useState("");
-    const [batteryPowerState, setBatteryPowerState] = useState("");
-    const [batteryFill, setBatteryFill] = useState(0);
-
-    const [producedEnergyState, setProducedEnergyState] = useState(0);
-    const [usedEnergyState, setUsedEnergyState] = useState(0);
-    const [boughtEnergyState, setBoughtEnergyState] = useState(0);
-    const [soldEnergyState, setSoldEnergyState] = useState(0);
-
-    const [savedCO2State, setSavedCO2State] = useState(0.0);
-    const [emittedCO2State, setEmittedCo2State] = useState(0.0);
-    const [systemRevenueState, setSystemRevenueState] = useState(0.0);
-    const [balanceState, setBalanceState] = useState(0.0);
-    const [balanceUnitState, setBalanceUnitState] = useState("€");
-
-    const [timeframeState, setTimeframeState] = useState("today");
-
-    const [updateInterval, setUpdateInterval] = useState();
-    const [energyUpdateInterval, setEnergyUpdateInterval] = useState();
-
-    let continouslyFetchingData = false;
-
-  function getBatteryFillPercentage(batteryCharge, batteryCapacity){
-
-    return batteryCharge / batteryCapacity;
-
-  }
-
-  useEffect(() => {
-
-    updateEnergyValues();
-    updateImpactValues();
-
-    if(!continouslyFetchingData){
-
-        setEnergyUpdateInterval(setInterval(() => {
-
-          updateEnergyValues();
-          updateImpactValues();
-
-        }, 60 * 1000));
-     
-        setUpdateInterval(setInterval(() => {
-
-          fetch('http://192.168.179.20:3001/general').then((value) => {
-            console.log(value);
-            return value.json();
-          }).then((value) => {
-
-            const solarData = value;
-
-            const solarPower = solarData.solarPower;
-            setSolarPowerState(solarPower);
-
-            const housePower = solarData.housePower;
-            setHousePowerState(housePower);
-
-            const gridPower = solarData.gridPower;
-            setGridPowerState(gridPower);
-
-            const batteryPower = solarData.batteryPower;
-            setBatteryPowerState(batteryPower);
-
-            const batteryCharge = solarData.batteryCharge;
-            const batteryCapacity = solarData.batteryCapacity;
-            const batteryFill = getBatteryFillPercentage(batteryCharge, batteryCapacity);
-            setBatteryFill(batteryFill);
-
-          });
-
-          }, 1000)
-        );
-
-      continouslyFetchingData = true;
-  
-    }
-
-    return () => {
-      clearInterval(updateInterval);
-      clearInterval(energyUpdateInterval);
-    }
-
+  const fetchLive = useCallback(async (signal) => {
+    const data = await getJson('/general', signal);
+    setLive({
+      solarPower: data.solarPower,
+      housePower: data.housePower,
+      gridPower: data.gridPower,
+      batteryPower: data.batteryPower,
+      batteryFill: data.batteryCapacity ? data.batteryCharge / data.batteryCapacity : 0,
+    });
   }, []);
 
-  useEffect(() => {
-    updateEnergyValues();
-    updateImpactValues();
-  }, [timeframeState]);
-
-  function updateEnergyValues(){
-
-    fetch('http://192.168.179.20:3001/producedPower?timeframe=' + timeframeState).then((value) => {
-      console.log(value);
-      return value.json();
-    }).then((value) => {
-      setProducedEnergyState(value["producedEnergy"]);
+  const fetchSummary = useCallback(async (signal) => {
+    const query = '?timeframe=' + encodeURIComponent(timeframe);
+    // Fetch all endpoints in parallel and apply them in a single state update.
+    const results = await Promise.allSettled(
+      SUMMARY_ENDPOINTS.map(([, path]) => getJson(path + query, signal))
+    );
+    if (signal.aborted) return;
+    setSummary((previous) => {
+      const next = { ...previous };
+      results.forEach((result, i) => {
+        const [key, , field] = SUMMARY_ENDPOINTS[i];
+        if (result.status === 'fulfilled') next[key] = result.value[field];
+      });
+      return next;
     });
+  }, [timeframe]);
 
+  usePolling(fetchLive, LIVE_INTERVAL_MS);
+  usePolling(fetchSummary, SUMMARY_INTERVAL_MS);
 
-    fetch('http://192.168.179.20:3001/usedPower?timeframe=' + timeframeState).then((value) => {
-      return value.json();
-    }).then((value) => {
-      setUsedEnergyState(value["usedEnergy"]);
-    });
-
-    fetch('http://192.168.179.20:3001/boughtPower?timeframe=' + timeframeState).then((value) => {
-      return value.json();
-    }).then((value) => {
-      setBoughtEnergyState(value["boughtEnergy"]);
-    });
-
-    fetch('http://192.168.179.20:3001/soldPower?timeframe=' + timeframeState).then((value) => {
-      return value.json();
-    }).then((value) => {
-      setSoldEnergyState(value["soldEnergy"]);
-    });
-
-  }
-
-  function updateImpactValues(){
-
-    fetch('http://192.168.179.20:3001/savedCO2?timeframe=' + timeframeState).then((value) => {
-      return value.json();
-    }).then((value) => {
-      console.log(JSON.stringify(value));
-      setSavedCO2State(value['savedCO2']);
-    });
-
-    fetch('http://192.168.179.20:3001/emittedCO2?timeframe=' + timeframeState).then((value) => {
-      return value.json();
-    }).then((value) => {
-      console.log(JSON.stringify(value));
-      setEmittedCo2State(value['emitted']);
-    });
-
-    fetch('http://192.168.179.20:3001/systemRevenue?timeframe=' + timeframeState).then((value) => {
-      return value.json();
-    }).then((value) => {
-      console.log(JSON.stringify(value));
-      setSystemRevenueState(value['systemRevenue']);
-    });
-
-    fetch('http://192.168.179.20:3001/balance?timeframe=' + timeframeState).then((value) => {
-      return value.json();
-    }).then((value) => {
-      console.log(JSON.stringify(value));
-      setBalanceState(value['balance']);
-    });
-
-  }  
+  const prefix = TIMEFRAMES.find((t) => t.value === timeframe).prefix;
+  const sourceData = useMemo(() => [summary.produced, summary.bought], [summary.produced, summary.bought]);
+  const usageData = useMemo(() => [summary.used, summary.sold], [summary.used, summary.sold]);
 
   return (
-    <div>
+    <div className="app">
+      <header className="headingDiv">
+        <h1>Solar Monitor</h1>
+      </header>
 
-      <div className="headingDiv">
-          <h1>Solar Monitor</h1>
-      </div>
-
-
-      <div className="sectionsContainer">
-
-        <div className="generalInformation">
+      <main className="sectionsContainer">
+        <section className="section">
           <h2>General information</h2>
-          <div className="powerMeterContainer">
-            <PowerMeter power={solarPowerState} name={"Solar power"}/>
-            <PowerMeter power={housePowerState} name={"House power"}/>
-            <PowerMeter power={gridPowerState} name={"Grid power"}/>
-            <PowerMeter power={batteryPowerState} name={"Battery Power"} />
-
-            <BatteryMonitor batteryFill={batteryFill} />
+          <div className="meterGrid">
+            <PowerMeter power={live.solarPower} name="Solar power" />
+            <PowerMeter power={live.housePower} name="House power" />
+            <PowerMeter power={live.gridPower} name="Grid power" />
+            <PowerMeter power={live.batteryPower} name="Battery power" />
           </div>
-        </div>
+          <BatteryMonitor batteryFill={live.batteryFill} />
+        </section>
 
-        <div className="results">
-          <h2>Results</h2> 
+        <section className="section">
+          <h2>Results</h2>
+          <TimeFrameSelector timeframes={TIMEFRAMES} selected={timeframe} onSelect={setTimeframe} />
 
-          <div className="energyMeterContainer">
-            <TimeFrameSelector timeframes={[{
-              "timeframe": "Today",
-              "onClickFunction": setTimeframeState,
-              "argument": "today"
-            }, {
-              "timeframe": "This Month",
-              "onClickFunction": setTimeframeState,
-              "argument": "month"
-            }, {
-              "timeframe": "This Year",
-              "onClickFunction": setTimeframeState,
-              "argument": "year"
-            }]}/>
-            <EnergyMeter energy={producedEnergyState} name={"Today's Solar Energy"} />
-            <EnergyMeter energy={usedEnergyState} name={"Today's Used Energy"} />
-            <EnergyMeter energy={boughtEnergyState} name={"Today's Bought Energy"} />
-            <EnergyMeter energy={soldEnergyState} name={"Today's Sold Energy"} />
+          <div className="meterGrid">
+            <EnergyMeter energy={summary.produced} name={`${prefix} solar energy`} />
+            <EnergyMeter energy={summary.used} name={`${prefix} used energy`} />
+            <EnergyMeter energy={summary.bought} name={`${prefix} bought energy`} />
+            <EnergyMeter energy={summary.sold} name={`${prefix} sold energy`} />
           </div>
 
-          <div className='energyDistributionContainer'>
-            <EnergySourceChart labels={['produced', 'bought']} datasetLabel={'Energy in Wh'} data={[producedEnergyState, boughtEnergyState]} />
-            <EnergySourceChart labels={['used', 'sold']} datasetLabel={'Energy in Wh'} data={[usedEnergyState, soldEnergyState]} />
+          <div className="energyDistributionContainer">
+            <Suspense fallback={<><div className="chartPlaceholder" /><div className="chartPlaceholder" /></>}>
+              <EnergySourceChart labels={SOURCE_LABELS} datasetLabel="Energy in Wh" data={sourceData} />
+              <EnergySourceChart labels={USAGE_LABELS} datasetLabel="Energy in Wh" data={usageData} />
+            </Suspense>
           </div>
+        </section>
 
-
-        </div>
-
-        <div className="impact">
-            <h2>Impact</h2>
-
-            <div className='impactMeterContainer'>
-
-              <ImpactMeter value={savedCO2State / 1000} unit={'kg'} name={'saved CO2'} />
-              <ImpactMeter value={emittedCO2State / 1000} unit={'kg'} name={'emitted CO2'} />
-              <ImpactMeter value={systemRevenueState} unit={'€'} name={'System Revenue'} />
-              <ImpactMeter value={balanceState} unit={'€'} name={'balance'} />
-
-            </div>
-        </div>
-
-      </div>
-
+        <section className="section">
+          <h2>Impact</h2>
+          <div className="meterGrid">
+            <ImpactMeter value={summary.savedCO2 / 1000} unit="kg" name="Saved CO2" />
+            <ImpactMeter value={summary.emittedCO2 / 1000} unit="kg" name="Emitted CO2" />
+            <ImpactMeter value={summary.systemRevenue} unit="€" name="System revenue" />
+            <ImpactMeter value={summary.balance} unit="€" name="Balance" />
+          </div>
+        </section>
+      </main>
     </div>
   );
-}
+};
 
 export default App;
