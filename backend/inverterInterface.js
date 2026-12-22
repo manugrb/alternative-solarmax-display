@@ -6,15 +6,14 @@ function getInverterJson(){
 
         datafetcher.getRawInverterData().then((value) => {
 
-            const rawData = value;
-            const rawDataPieces = rawData.split("%");
+	        const jsonData = value;
 
-            const solarPower = rawDataPieces[1];
-            const housePowerUsage = rawDataPieces[3];
-            const gridPower = rawDataPieces[4];
-            const batteryPower = rawDataPieces[5];
-            const batteryCharge = rawDataPieces[6];
-            const batteryCapacity = rawDataPieces[7];
+            const solarPower = jsonData['plantPower'];
+            const housePowerUsage = jsonData['usagePower'];
+            const gridPower = jsonData['gridPower'];
+            const batteryPower = jsonData['batteryPower'];
+            const batteryCharge = jsonData['batterySoC'] * 0.01 * jsonData['batteryCapacity'];
+            const batteryCapacity = jsonData['batteryCapacity'];
 
             const inverterJson = {
                 "solarPower": solarPower,
