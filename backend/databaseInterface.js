@@ -252,6 +252,36 @@ function getEntriesSince(firstMoment, selection = "*"){
 
 exports.getEntriesSince = getEntriesSince;
 
+//Permanently deletes all entries older than the given number of months. Resolves to the number of deleted entries.
+function deleteEntriesOlderThan(months){
+
+    const resultPromise = new Promise((resolve, reject) => {
+
+        if(!Number.isInteger(months) || months < 1){
+            reject(new Error("months must be a positive integer, got: " + months));
+            return;
+        }
+
+        const deleteEntriesSQL = `DELETE FROM ${inverterDataTableName} WHERE time < DATE_SUB(NOW(), INTERVAL ${months} MONTH);`;
+
+        con.query(deleteEntriesSQL, function(err, result){
+            if(err){
+                reject(err);
+                return;
+            }
+
+            resolve(result.affectedRows);
+
+        });
+
+    });
+
+    return resultPromise;
+
+}
+
+exports.deleteEntriesOlderThan = deleteEntriesOlderThan;
+
 function convertToTimestamp(date){
     return ("'" + date.getFullYear() + '-' + (date.getMonth() + 1) + '-' + date.getDate() + ' ' + date.getHours() + ":" + date.getMinutes() + ":" + date.getSeconds() + "'");
 }

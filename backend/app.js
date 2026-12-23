@@ -1,7 +1,8 @@
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
 const inverterInterface = require("./inverterInterface");
-const {prepareForTracking, startAllIntervals} = require("./backgroundDataTracker.js");
+const {prepareForTracking, startAllIntervals, deleteOldData} = require("./backgroundDataTracker.js");
 const { getEntriesSince, getEntriesBetweenMoments, getEntriesInInterval } = require("./databaseInterface");
 const { getProducedEnergyToday, getProducedEnergyThisMonth, getProducedEnergyThisYear, getUsedEnergyToday, getUsedEnergyThisMonth, getUsedEnergyThisYear, getBoughtEnergyToday, getBoughtEnergyThisMonth, getBoughtEnergyThisYear, getSoldEnergyToday, getSoldEnergyThisMonth, getSoldEnergyThisYear } = require("./databaseDataAdapter");
 const { calculateCO2Equivalent, calculateBalance, calculateSystemRevenue } = require("./impactInterface");
@@ -15,6 +16,9 @@ app.use(
     })
 );
 
+//serve the built frontend, if there is one, so that the website and the API share one address
+app.use(express.static(path.join(__dirname, "..", "solarmax-display-app", "build")));
+
 app.listen(PORT, () => {
     console.log("it's alive on http://localhost:" + PORT);
 })
@@ -23,6 +27,9 @@ app.get('/general', (req, res) => {
     
     inverterInterface.getInverterJson().then((value) => {
         res.status(200).send(value);
+    }, (reason) => {
+        console.error("inverter not reachable:", reason.message);
+        res.status(502).send({ error: "inverter not reachable" });
     });
 
 });
@@ -417,12 +424,16 @@ app.get('/historicInverter', (req, res) => {
     const date = req.query.date;
     inverterInterface.getHistoricData(date).then((value) => {
         res.status(200).send(value);
+    }, (reason) => {
+        console.error("no historic inverter data:", reason.message);
+        res.status(502).send({ error: "no historic inverter data" });
     });
 
 })
 
 prepareForTracking().then(() => {
     startAllIntervals();
+    deleteOldData();
 }, (reason) => {
     console.error(reason);
 });

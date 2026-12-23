@@ -26,7 +26,7 @@ function getInverterJson(){
 
             resolve(inverterJson);
 
-        });
+        }).catch(reject);
     
 
     });
@@ -60,7 +60,7 @@ function getHistoricData(dateString){
             
             resolve(historicJson);
 
-        });
+        }).catch(reject);
 
     });
 
