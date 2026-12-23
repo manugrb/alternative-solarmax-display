@@ -1,7 +1,8 @@
 //This is a unit test for databaseInterface
 
 
-const { connect, createNewInverterEntry, tearDownConnection, getEntriesInInterval, setInverterDataTableName, getEntriesBetweenMoments, getEntriesOfLastTime, getEntriesSince } = require("../databaseInterface");
+const { connect, createNewInverterEntry, tearDownConnection, getEntriesInInterval, setInverterDataTableName, getEntriesBetweenMoments, getEntriesOfLastTime, getEntriesSince, deleteEntriesOlderThan } = require("../databaseInterface");
+const mysql = require("mysql");
 
 describe('databaseInterface unit test', () => {
 
@@ -140,6 +141,46 @@ describe('databaseInterface unit test', () => {
                 expect(value.length).toBe(5);
             });
 
+        });
+
+    });
+
+    describe('deleteEntriesOlderThan', () => {
+
+        let testConnection;
+        const query = (sql) => new Promise((resolve, reject) => {
+            testConnection.query(sql, (err, result) => err ? reject(err) : resolve(result));
+        });
+
+        beforeAll(() => {
+            testConnection = mysql.createConnection({
+                host: process.env.DATABASEHOST,
+                user: process.env.DATABASEUSER,
+                password: process.env.PASSWORD,
+                database: process.env.DATABASENAME
+            });
+        });
+
+        afterAll(async () => {
+            await query("DELETE FROM testInverterTable WHERE solarPower IN (7001, 7002);");
+            testConnection.end();
+        });
+
+        it('deletes only entries older than the limit', async () => {
+
+            await query(`INSERT INTO testInverterTable (time, solarPower) VALUES
+                (DATE_SUB(DATE_SUB(NOW(), INTERVAL 6 MONTH), INTERVAL 1 DAY), 7001),
+                (DATE_ADD(DATE_SUB(NOW(), INTERVAL 6 MONTH), INTERVAL 1 DAY), 7002);`);
+
+            await deleteEntriesOlderThan(6);
+
+            const remaining = await query("SELECT solarPower FROM testInverterTable WHERE solarPower IN (7001, 7002);");
+            expect(remaining.map((entry) => entry.solarPower)).toEqual([7002]);
+
+        });
+
+        it.each([0, -1, 1.5, undefined, "6"])('rejects the invalid limit %p', (months) => {
+            return expect(deleteEntriesOlderThan(months)).rejects.toThrow("positive integer");
         });
 
     });
